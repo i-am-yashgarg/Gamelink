@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+<meta name="theme-color" content="#080d16" />
+<title>GameLink — Retro Controller</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #080d16;
+    --panel: #111c2c;
+    --panel-2: #19283c;
+    --edge: #31445e;
+    --text: #eef5ff;
+    --muted: #8495ad;
+    --cyan: #40d8d0;
+    --blue: #4f91f7;
+    --yellow: #f5c94e;
+    --red: #f06b78;
+    --green: #45d39b;
+    --unit: min(1vw, 1.8vh);
+  }
+
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; }
+  body {
+    background:
+      radial-gradient(ellipse at 50% 45%, rgba(37,75,111,.22), transparent 58%),
+      linear-gradient(145deg, #0b1320, var(--bg) 60%);
+    color: var(--text);
+    font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    user-select: none;
+    -webkit-user-select: none;
+    touch-action: none;
+  }
+
+  .app {
+    height: 100dvh;
+    width: 100vw;
+    display: grid;
+    grid-template-rows: auto 1fr auto;
+    padding: max(9px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right))
+             max(8px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+    gap: clamp(6px, 1.2vh, 12px);
+  }
+
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 42px;
+    padding: 0 clamp(4px, 1vw, 14px);
+  }
+  .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .logo {
+    width: 34px; height: 34px; border-radius: 11px;
+    display: grid; place-items: center;
+    color: #06121b; font-weight: 1000; font-size: 20px;
+    background: linear-gradient(135deg, #4ce0d0, #4b9cf4);
+    box-shadow: 0 4px 18px rgba(64,216,208,.18);
+  }
+  .brand-name { font-weight: 900; letter-spacing: .16em; font-size: clamp(13px, 2.1vw, 18px); }
+  .brand-sub { color: var(--muted); font-size: 9px; letter-spacing: .2em; margin-top: 2px; }
+  .header-right { display: flex; align-items: center; gap: 12px; }
+  .status { display: flex; align-items: center; gap: 7px; color: #62e1b0; font-size: 11px; font-weight: 800; letter-spacing: .1em; }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: #54dfad; box-shadow: 0 0 12px #54dfad; }
+  .small-btn {
+    border: 1px solid var(--edge); background: #17253a; color: var(--text);
+    border-radius: 10px; padding: 9px 12px; font-weight: 800; font-size: 11px;
+    touch-action: manipulation;
+  }
+  .player-picker {
+    display: flex; align-items: center; gap: 5px;
+    color: var(--muted); font-size: 9px; font-weight: 900; letter-spacing: .12em;
+  }
+  .player-picker select {
+    color: var(--text); background: #17253a; border: 1px solid var(--edge);
+    border-radius: 9px; padding: 8px 9px; font-weight: 900; font-size: 11px;
+  }
+  .status.offline { color: #ff8791; }
+  .status.offline .dot { background: #ff6877; box-shadow: 0 0 10px #ff6877; }
+  .status.online { color: #62e1b0; }
+  .status.online .dot { background: #54dfad; box-shadow: 0 0 12px #54dfad; }
+
+  main {
+    min-height: 0;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: clamp(12px, 4vw, 64px);
+    align-items: stretch;
+    max-width: 1200px;
+    width: 100%;
+    margin: 0 auto;
+  }
+  .side {
+    min-width: 0; min-height: 0;
+    display: grid;
+    grid-template-rows: auto 1fr;
+    align-items: center;
+  }
+  .side-label {
+    color: #93a7c1; text-align: center; font-size: 10px;
+    font-weight: 900; letter-spacing: .18em; padding: 3px 0 5px;
+  }
+  .control-area {
+    min-height: 0; height: 100%;
+    display: flex; align-items: center; justify-content: center;
+    position: relative;
+  }
+
+  /* D-pad: one compact cross with generous hit areas */
+  .dpad {
+    width: min(42vh, 42vw, 310px);
+    height: min(42vh, 42vw, 310px);
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    grid-template-rows: repeat(3, 1fr);
+    gap: clamp(4px, .8vh, 9px);
+  }
+  .pad {
+    border: 1px solid #405775;
+    border-radius: clamp(12px, 2.2vh, 22px);
+    background: linear-gradient(145deg, #263a54, #17263a);
+    color: #f0f6ff;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.09), 0 5px 12px rgba(0,0,0,.28);
+    display: grid; place-items: center;
+    font-size: clamp(22px, 5vh, 42px);
+    font-weight: 900;
+    touch-action: none;
+    transition: transform .06s, background .06s, box-shadow .06s;
+  }
+  .pad:active, .pad.pressed {
+    transform: scale(.94);
+    background: linear-gradient(145deg, #3d668c, #24435f);
+    box-shadow: inset 0 2px 8px rgba(0,0,0,.35);
+  }
+  .pad.up { grid-area: 1 / 2; }
+  .pad.left { grid-area: 2 / 1; }
+  .pad.center {
+    grid-area: 2 / 2; border-radius: 50%;
+    background: #101b2a; border-color: #263b55; box-shadow: inset 0 2px 8px #080e18;
+    pointer-events: none;
+  }
+  .pad.right { grid-area: 2 / 3; }
+  .pad.down { grid-area: 3 / 2; }
+
+  /* ABXY: distinct, non-overlapping diamond */
+  .actions {
+    width: min(44vh, 44vw, 330px);
+    height: min(44vh, 44vw, 330px);
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    grid-template-rows: repeat(3, 1fr);
+    gap: clamp(5px, 1vh, 10px);
+  }
+  .action {
+    border: 2px solid rgba(255,255,255,.2);
+    border-radius: 50%;
+    display: grid; place-items: center;
+    color: #07111b;
+    font-size: clamp(22px, 4.7vh, 39px);
+    font-weight: 1000;
+    text-shadow: 0 1px rgba(255,255,255,.22);
+    box-shadow: inset 0 3px 0 rgba(255,255,255,.28), inset 0 -5px 0 rgba(0,0,0,.12), 0 7px 14px rgba(0,0,0,.32);
+    touch-action: none;
+    transition: transform .06s, filter .06s;
+  }
+  .action:active, .action.pressed { transform: scale(.93); filter: brightness(1.18); }
+  .action.y { grid-area: 1 / 2; background: var(--yellow); }
+  .action.x { grid-area: 2 / 1; background: var(--blue); color: white; }
+  .action.b { grid-area: 2 / 3; background: var(--red); color: white; }
+  .action.a { grid-area: 3 / 2; background: var(--green); }
+
+  .shoulders {
+    position: absolute; top: 2px; left: 0; right: 0;
+    display: flex; justify-content: space-between; pointer-events: none;
+  }
+  .shoulder-group { display: flex; gap: 7px; pointer-events: auto; }
+  .shoulder {
+    min-width: clamp(43px, 7vw, 66px);
+    height: clamp(30px, 5.5vh, 43px);
+    padding: 0 10px;
+    border-radius: 10px;
+    border: 1px solid #405775;
+    background: linear-gradient(180deg, #263a54, #17263a);
+    color: #eaf3ff; font-size: clamp(11px, 1.8vh, 15px); font-weight: 900;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.08), 0 3px 8px rgba(0,0,0,.25);
+    touch-action: none;
+  }
+  .shoulder:active, .shoulder.pressed { background: #365d82; transform: translateY(1px); }
+
+  .middle-controls {
+    position: absolute; bottom: 1px; left: 50%; transform: translateX(-50%);
+    display: flex; align-items: center; gap: 10px;
+  }
+  .system-btn {
+    min-width: clamp(62px, 10vw, 92px);
+    height: clamp(30px, 5.2vh, 40px);
+    padding: 0 12px; border-radius: 999px;
+    border: 1px solid #40516b; background: #17253a;
+    color: #dce8f8; font-size: clamp(10px, 1.6vh, 13px);
+    font-weight: 900; letter-spacing: .08em; touch-action: none;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.07), 0 3px 8px rgba(0,0,0,.22);
+  }
+  .system-btn:active, .system-btn.pressed { background: #345778; }
+
+  footer {
+    display: flex; align-items: center; justify-content: space-between;
+    color: #657790; font-size: 9px; letter-spacing: .12em;
+    border-top: 1px solid rgba(90,117,148,.22); padding: 5px 4px 0;
+  }
+  .hint { color: #8396ae; letter-spacing: .04em; }
+  .session-note {
+    position: fixed; left: 50%; bottom: max(32px, calc(env(safe-area-inset-bottom) + 28px));
+    transform: translateX(-50%); z-index: 20; max-width: 88vw;
+    padding: 9px 13px; border-radius: 10px; border: 1px solid #40516b;
+    background: rgba(15, 26, 42, .96); color: #eaf3ff; font-size: 11px;
+    font-weight: 800; text-align: center; box-shadow: 0 8px 24px rgba(0,0,0,.35);
+    display: none; pointer-events: none;
+  }
+  .session-note.show { display: block; }
+  .status.connecting { color: #f3c96b; }
+  .status.connecting .dot { background: #f3c96b; box-shadow: 0 0 10px #f3c96b; }
+
+  @media (orientation: portrait) {
+    .app { padding: max(8px, env(safe-area-inset-top)) 10px max(8px, env(safe-area-inset-bottom)); }
+    main { gap: 7px; }
+    .dpad { width: min(43vw, 31vh); height: min(43vw, 31vh); }
+    .actions { width: min(44vw, 32vh); height: min(44vw, 32vh); }
+    .side-label { font-size: 9px; }
+    .shoulder { min-width: 36px; padding: 0 6px; }
+    .middle-controls { gap: 5px; }
+    .system-btn { min-width: 55px; padding: 0 8px; }
+    .hint { display: none; }
+  }
+
+  @media (max-height: 420px) and (orientation: landscape) {
+    .app { gap: 3px; padding-top: 4px; padding-bottom: 4px; }
+    header { min-height: 30px; }
+    .logo { width: 27px; height: 27px; }
+    .side-label { padding: 0 0 2px; }
+    .dpad { width: min(38vh, 39vw, 250px); height: min(38vh, 39vw, 250px); }
+    .actions { width: min(39vh, 40vw, 260px); height: min(39vh, 40vw, 260px); }
+    .shoulder { height: 27px; }
+    .system-btn { height: 27px; }
+    footer { padding-top: 2px; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="brand">
+      <div class="logo">G</div>
+      <div>
+        <div class="brand-name">GAMELINK</div>
+        <div class="brand-sub">RETRO GAME CONTROLLER</div>
+      </div>
+    </div>
+    <div class="header-right">
+      <label class="player-picker">PLAYER
+        <select id="playerSelect" aria-label="Choose player">
+          <option value="1">P1</option>
+          <option value="2">P2</option>
+        </select>
+      </label>
+      <div class="status" id="connectionStatus"><span class="dot"></span><span id="statusText">CONNECTING</span></div>
+      <button class="small-btn" id="connectBtn" type="button">RETRY</button>
+      <button class="small-btn" id="fullscreenBtn" type="button">⛶ FULL</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="side" aria-label="Directional controls">
+      <div class="side-label">DIRECTION</div>
+      <div class="control-area">
+        <div class="shoulders">
+          <div class="shoulder-group">
+            <button class="shoulder" data-button="L1">L1</button>
+            <button class="shoulder" data-button="L2">L2</button>
+          </div>
+          <div class="shoulder-group">
+            <button class="shoulder" data-button="R2">R2</button>
+            <button class="shoulder" data-button="R1">R1</button>
+          </div>
+        </div>
+        <div class="dpad">
+          <button class="pad up" data-button="UP" aria-label="Up">▲</button>
+          <button class="pad left" data-button="LEFT" aria-label="Left">◀</button>
+          <div class="pad center" aria-hidden="true"></div>
+          <button class="pad right" data-button="RIGHT" aria-label="Right">▶</button>
+          <button class="pad down" data-button="DOWN" aria-label="Down">▼</button>
+        </div>
+        <div class="middle-controls">
+          <button class="system-btn" data-button="SELECT">SELECT</button>
+          <button class="system-btn" data-button="START">START</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="side" aria-label="Action controls">
+      <div class="side-label">ACTION</div>
+      <div class="control-area">
+        <div class="actions">
+          <button class="action y" data-button="Y" aria-label="Y">Y</button>
+          <button class="action x" data-button="X" aria-label="X">X</button>
+          <button class="action b" data-button="B" aria-label="B">B</button>
+          <button class="action a" data-button="A" aria-label="A">A</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div class="session-note" id="sessionNote" role="status" aria-live="polite"></div>
+  <footer>
+    <span>GAMELINK · RETRO v1.1</span>
+    <span class="hint">HOLD TO PRESS · RELEASE TO RESET</span>
+    <span id="inputCount">0 INPUTS</span>
+  </footer>
+</div>
+
+<script>
+(() => {
+  const pressed = new Set();
+  const pointerButtons = new Map();
+  let sequence = 0;
+  let socket = null;
+  let reconnectTimer = null;
+  let heartbeatTimer = null;
+  let player = Number(document.getElementById('playerSelect').value || 1);
+  let sessionActive = false;
+  let manualDisconnect = false;
+  let noteTimer = null;
+
+  const buttonElements = [...document.querySelectorAll('[data-button]')];
+  const statusBox = document.getElementById('connectionStatus');
+  const statusText = document.getElementById('statusText');
+  const playerSelect = document.getElementById('playerSelect');
+  const sessionNote = document.getElementById('sessionNote');
+
+  function getSessionToken(playerId) {
+    const key = `gamelink.session.p${playerId}`;
+    let token = localStorage.getItem(key);
+    if (!token) {
+      token = (crypto && crypto.randomUUID)
+        ? crypto.randomUUID()
+        : `gl-${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}-${Math.random().toString(36).slice(2)}`;
+      localStorage.setItem(key, token);
+    }
+    return token;
+  }
+
+  function showNote(message, duration = 2600) {
+    sessionNote.textContent = message;
+    sessionNote.classList.add('show');
+    if (noteTimer) clearTimeout(noteTimer);
+    noteTimer = setTimeout(() => sessionNote.classList.remove('show'), duration);
+  }
+
+  function setStatus(label, state) {
+    statusText.textContent = label;
+    statusBox.classList.remove('online', 'offline', 'connecting');
+    statusBox.classList.add(state);
+  }
+
+  function refreshButton(name) {
+    const isDown = pressed.has(name);
+    buttonElements
+      .filter(el => el.dataset.button === name)
+      .forEach(el => el.classList.toggle('pressed', isDown));
+  }
+
+  function currentPacket() {
+    return {
+      type: 'input',
+      player,
+      layout: 'retro',
+      buttons: [...pressed],
+      left: { x: 0, y: 0 },
+      right: { x: 0, y: 0 },
+      sequence,
+      clientTimestamp: performance.now()
+    };
+  }
+
+  function transmit() {
+    if (!sessionActive || !socket || socket.readyState !== WebSocket.OPEN) return;
+    try { socket.send(JSON.stringify(currentPacket())); }
+    catch (_) { sessionActive = false; }
+  }
+
+  function press(name, pointerId) {
+    if (!name) return;
+    pointerButtons.set(pointerId, name);
+    pressed.add(name);
+    refreshButton(name);
+    sequence++;
+    updateInputCount();
+    transmit();
+  }
+
+  function release(pointerId) {
+    const name = pointerButtons.get(pointerId);
+    if (!name) return;
+    pointerButtons.delete(pointerId);
+    const stillHeld = [...pointerButtons.values()].includes(name);
+    if (!stillHeld) {
+      pressed.delete(name);
+      refreshButton(name);
+    }
+    sequence++;
+    updateInputCount();
+    transmit();
+  }
+
+  function updateInputCount() {
+    document.getElementById('inputCount').textContent =
+      `${pressed.size} ${pressed.size === 1 ? 'INPUT' : 'INPUTS'}`;
+  }
+
+  buttonElements.forEach(el => {
+    el.addEventListener('contextmenu', e => e.preventDefault());
+    el.addEventListener('pointerdown', e => {
+      e.preventDefault();
+      if (el.setPointerCapture) {
+        try { el.setPointerCapture(e.pointerId); } catch (_) {}
+      }
+      press(el.dataset.button, e.pointerId);
+    });
+    const end = e => { e.preventDefault(); release(e.pointerId); };
+    el.addEventListener('pointerup', end);
+    el.addEventListener('pointercancel', end);
+    el.addEventListener('lostpointercapture', e => release(e.pointerId));
+  });
+
+  function releaseAll() {
+    const names = [...pressed];
+    pressed.clear();
+    pointerButtons.clear();
+    names.forEach(refreshButton);
+    updateInputCount();
+    sequence++;
+    transmit();
+  }
+
+  function scheduleReconnect() {
+    if (manualDisconnect || reconnectTimer) return;
+    reconnectTimer = setTimeout(() => {
+      reconnectTimer = null;
+      connect();
+    }, 1500);
+  }
+
+  function connect() {
+    if (reconnectTimer) {
+      clearTimeout(reconnectTimer);
+      reconnectTimer = null;
+    }
+
+    const previous = socket;
+    sessionActive = false;
+    releaseAll();
+
+    const host = location.hostname || '127.0.0.1';
+    const url = `ws://${host}:8765`;
+    setStatus('CONNECTING', 'connecting');
+
+    let ws;
+    try {
+      ws = new WebSocket(url);
+    } catch (_) {
+      setStatus('OFFLINE', 'offline');
+      scheduleReconnect();
+      return;
+    }
+    socket = ws;
+
+    if (previous && previous.readyState < WebSocket.CLOSING) {
+      try { previous.close(1000, 'Switching GameLink session'); } catch (_) {}
+    }
+
+    ws.addEventListener('open', () => {
+      if (socket !== ws) return;
+      const sessionToken = getSessionToken(player);
+      ws.send(JSON.stringify({
+        type: 'claim',
+        player,
+        sessionToken,
+        clientName: navigator.userAgent.slice(0, 90)
+      }));
+      setStatus(`CLAIMING P${player}`, 'connecting');
+    });
+
+    ws.addEventListener('message', event => {
+      if (socket !== ws) return;
+      let message;
+      try { message = JSON.parse(event.data); } catch (_) { return; }
+
+      if (message.type === 'welcome') {
+        sessionActive = true;
+        setStatus(`P${player} ${message.resumed ? 'RESUMED' : 'CONNECTED'}`, 'online');
+        showNote(message.resumed
+          ? `Player ${player} reconnected — session restored`
+          : `This phone is now Player ${player}`);
+        transmit();
+      } else if (message.type === 'error') {
+        sessionActive = false;
+        setStatus(message.code === 'SLOT_TAKEN' ? `P${player} IN USE` : 'SESSION ERROR', 'offline');
+        showNote(message.message || 'Could not claim this player slot', 4000);
+        // Do not repeatedly retry a slot conflict. The user must select an available slot.
+        if (message.code === 'SLOT_TAKEN') manualDisconnect = true;
+      } else if (message.type === 'slot_status') {
+        // Reserved for future lobby UI; server is authoritative.
+      }
+    });
+
+    ws.addEventListener('close', () => {
+      if (socket !== ws) return;
+      sessionActive = false;
+      releaseAll();
+      if (!manualDisconnect) {
+        setStatus('RECONNECTING', 'connecting');
+        scheduleReconnect();
+      }
+    });
+
+    ws.addEventListener('error', () => {
+      if (socket === ws && !sessionActive) setStatus('RECONNECTING', 'connecting');
+    });
+  }
+
+  playerSelect.addEventListener('change', () => {
+    manualDisconnect = false;
+    player = Number(playerSelect.value);
+    if (socket) {
+      try { socket.close(1000, 'Player slot changed'); } catch (_) {}
+    }
+    connect();
+  });
+
+  document.getElementById('connectBtn').addEventListener('click', () => {
+    manualDisconnect = false;
+    connect();
+  });
+
+  window.addEventListener('blur', releaseAll);
+  window.addEventListener('pagehide', releaseAll);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) releaseAll();
+  });
+
+  // Heartbeat keeps the session alive even when no buttons are pressed.
+  heartbeatTimer = setInterval(transmit, 100);
+
+  document.getElementById('fullscreenBtn').addEventListener('click', async () => {
+    try {
+      if (!document.fullscreenElement) await document.documentElement.requestFullscreen();
+      else await document.exitFullscreen();
+    } catch (_) {
+      showNote('Fullscreen is not available in this browser');
+    }
+  });
+
+  window.GameLink = {
+    getState() {
+      return {
+        player,
+        layout: 'retro',
+        buttons: [...pressed],
+        left: { x: 0, y: 0 },
+        right: { x: 0, y: 0 },
+        timestamp: performance.now(),
+        sequence,
+        connected: sessionActive
+      };
+    },
+    isPressed(button) {
+      return pressed.has(String(button).toUpperCase());
+    },
+    releaseAll,
+    reconnect: () => { manualDisconnect = false; connect(); },
+    getSessionStatus: () => ({ player, connected: sessionActive })
+  };
+
+  connect();
+})();
+</script>
+</body>
+</html>
